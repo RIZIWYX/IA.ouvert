@@ -1,0 +1,61 @@
+# Copie les modèles de FortunIA dans une publication (release) de ce dépôt.
+# Lancer : onglet Actions > Publier les modèles > Run workflow.
+name: Publier les modèles
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Nom de la publication"
+        default: "patrimoine-v1"
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+  TAG: ${{ inputs.tag }}
+
+jobs:
+  preparer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Créer la publication
+        run: |
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "Modèles de l'assistant Patrimoine ($TAG)" --notes-file LICENCES.md
+
+  copier:
+    needs: preparer
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        n: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Copier le fichier ${{ matrix.n }}
+        run: bash outils/copier.sh ${{ matrix.n }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: info-${{ matrix.n }}
+          path: info/
+
+  manifeste:
+    needs: copier
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: info-*
+          merge-multiple: true
+          path: info/
+      - name: Écrire modeles.json
+        run: |
+          python3 outils/manifeste.py "https://github.com/${GH_REPO}/releases/download/${TAG}"
+          gh release upload "$TAG" modeles.json --clobber

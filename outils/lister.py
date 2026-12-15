@@ -1,6 +1,6 @@
 """Liste tous les fichiers d'un dépôt Hugging Face à un commit figé, pour archiver.yml.
 
-Usage : python3 outils/lister.py <dépôt ou auto> <motif pour auto>
+Usage : python3 outils/lister.py <dépôt ou auto> <motif pour auto> [taille maximale en Go]
 Écrit archive.txt (nom|dépôt|chemin, une ligne par fichier) et affiche REV=…, DEPOT=…, N=… .
 « auto » prend le dépôt deepseek-ai le plus récent dont le nom contient le motif.
 """
@@ -25,4 +25,7 @@ with open("archive.txt", "w", encoding="utf-8") as out:
     for f in fichiers:
         out.write(f["path"].replace("/", "__") + "|" + depot + "|" + f["path"] + "\n")
 print(f"{depot} @ {rev} : {len(fichiers)} fichiers, {total/1e9:.1f} Go", file=sys.stderr)
+maxi = float(sys.argv[3]) if len(sys.argv) > 3 else 0
+if maxi and total / 1e9 > maxi:
+    sys.exit(f"Trop gros : {total/1e9:.1f} Go pour une limite de {maxi:.0f} Go. Rien n'est copié.")
 print(f"REV={rev}\nDEPOT={depot}\nN={len(fichiers)}\nTOTAL_GO={total/1e9:.1f}")

@@ -8,11 +8,15 @@ on:
     inputs:
       depot:
         description: "Dépôt Hugging Face (organisation/nom), ou auto"
-        default: "auto"
+        default: "deepseek-ai/DeepSeek-V4-Flash-0731"
         required: true
       motif:
         description: "Pour auto : texte cherché dans les dépôts deepseek-ai"
         default: "V4-Flash"
+        required: true
+      max_go:
+        description: "Taille maximale acceptée (Go) : au-delà, rien n'est copié"
+        default: "200"
         required: true
       tag:
         description: "Nom de la publication"
@@ -39,7 +43,7 @@ jobs:
       - id: l
         name: Lister les fichiers
         run: |
-          python3 outils/lister.py "${{ inputs.depot }}" "${{ inputs.motif }}" >> "$GITHUB_OUTPUT"
+          python3 outils/lister.py "${{ inputs.depot }}" "${{ inputs.motif }}" "${{ inputs.max_go }}" >> "$GITHUB_OUTPUT"
           N=$(grep -c . archive.txt)
           echo "INDICES=$(python3 -c "import json;print(json.dumps(list(range(1,$N+1))))")" >> "$GITHUB_OUTPUT"
           cat archive.txt

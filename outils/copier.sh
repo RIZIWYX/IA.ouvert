@@ -6,10 +6,12 @@
 # - Coupe les fichiers de plus de 1900 Mio en morceaux (GitHub refuse plus de 2 Gio par fichier),
 #   envoyés au fur et à mesure : il ne faut jamais plus d'un morceau sur le disque.
 # - Écrit info/<nom>.json (taille, empreinte, morceaux, adresse d'origine) pour modeles.json.
-# Usage : bash outils/copier.sh <numéro de ligne utile de liste.txt, à partir de 1>
+# Usage : bash outils/copier.sh <numéro de ligne utile de LISTE (liste.txt par défaut), à partir de 1>
+# REV (facultatif) impose le commit Hugging Face.
 set -euo pipefail
 N="$1"
-LIGNE=$(grep -v '^#' liste.txt | grep -v '^$' | sed -n "${N}p")
+LISTE="${LISTE:-liste.txt}"
+LIGNE=$(grep -v '^#' "$LISTE" | grep -v '^$' | sed -n "${N}p")
 [ -n "$LIGNE" ] || { echo "Pas de ligne $N"; exit 1; }
 IFS='|' read -r NOM DEPOT CHEMIN <<<"$LIGNE"
 MORCEAU=$((1900 * 1024 * 1024))
@@ -21,7 +23,7 @@ if [[ "$DEPOT" == https://* ]]; then
   URL="$DEPOT"
   TAILLE=$(curl -sfIL "$URL" | tr -d '\r' | awk 'tolower($1)=="content-length:"{t=$2} END{print t}')
 else
-  REV=$(curl -sf "https://huggingface.co/api/models/$DEPOT" | python3 -c 'import json,sys;print(json.load(sys.stdin)["sha"])')
+  REV="${REV:-$(curl -sf "https://huggingface.co/api/models/$DEPOT" | python3 -c 'import json,sys;print(json.load(sys.stdin)["sha"])')}"
   DOSSIER=$(dirname "$CHEMIN"); [ "$DOSSIER" = "." ] && DOSSIER="" || DOSSIER="/$DOSSIER"
   read -r ATTENDUE TAILLE < <(curl -sf "https://huggingface.co/api/models/$DEPOT/tree/$REV$DOSSIER" | python3 -c '
 import json,sys

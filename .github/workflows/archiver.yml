@@ -1,0 +1,99 @@
+# Archive un dépôt Hugging Face entier (par exemple DeepSeek) dans une publication de ce dépôt,
+# à un commit figé, empreintes vérifiées, gros fichiers coupés en morceaux de 1900 Mio.
+# Lancer : onglet Actions > Archiver un modèle > Run workflow.
+name: Archiver un modèle
+
+on:
+  workflow_dispatch:
+    inputs:
+      depot:
+        description: "Dépôt Hugging Face (organisation/nom), ou auto"
+        default: "auto"
+        required: true
+      motif:
+        description: "Pour auto : texte cherché dans les dépôts deepseek-ai"
+        default: "V4-Flash"
+        required: true
+      tag:
+        description: "Nom de la publication"
+        default: "deepseek-v4-flash"
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+  TAG: ${{ inputs.tag }}
+
+jobs:
+  lister:
+    runs-on: ubuntu-latest
+    outputs:
+      rev: ${{ steps.l.outputs.REV }}
+      depot: ${{ steps.l.outputs.DEPOT }}
+      indices: ${{ steps.l.outputs.INDICES }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: l
+        name: Lister les fichiers
+        run: |
+          python3 outils/lister.py "${{ inputs.depot }}" "${{ inputs.motif }}" >> "$GITHUB_OUTPUT"
+          N=$(grep -c . archive.txt)
+          echo "INDICES=$(python3 -c "import json;print(json.dumps(list(range(1,$N+1))))")" >> "$GITHUB_OUTPUT"
+          cat archive.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: archive-liste
+          path: archive.txt
+      - name: Créer la publication
+        run: |
+          D=$(sed -n 's/^DEPOT=//p' "$GITHUB_OUTPUT" | tail -1)
+          R=$(sed -n 's/^REV=//p' "$GITHUB_OUTPUT" | tail -1)
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "$D (archive)" \
+            --notes "Copie de https://huggingface.co/$D au commit $R. Licence : celle du dépôt d'origine (fichier LICENSE inclus). Les gros fichiers sont coupés en morceaux .partNN : les recoller dans l'ordre avec cat. manifeste.json donne la taille et l'empreinte SHA-256 de chaque fichier entier."
+
+  copier:
+    needs: lister
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        n: ${{ fromJSON(needs.lister.outputs.indices) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: archive-liste
+      - name: Copier le fichier ${{ matrix.n }}
+        env:
+          LISTE: archive.txt
+          REV: ${{ needs.lister.outputs.rev }}
+        run: bash outils/copier.sh ${{ matrix.n }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: archive-info-${{ matrix.n }}
+          path: info/
+
+  manifeste:
+    needs: [lister, copier]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: archive-info-*
+          merge-multiple: true
+          path: info/
+      - uses: actions/download-artifact@v4
+        with:
+          name: archive-liste
+      - name: Écrire manifeste.json
+        run: |
+          cp archive.txt liste.txt
+          python3 outils/manifeste.py "https://github.com/${GH_REPO}/releases/download/${TAG}"
+          mv modeles.json manifeste.json
+          gh release upload "$TAG" manifeste.json --clobber

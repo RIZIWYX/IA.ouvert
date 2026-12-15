@@ -16,3 +16,9 @@ l'installateur recolle ; `modeles.json` donne la taille et l'empreinte de chaque
 | ggml-small-q5_1.bin (Whisper small) | [OpenAI Whisper](https://github.com/openai/whisper), converti par [whisper.cpp](https://huggingface.co/ggerganov/whisper.cpp) | MIT |
 | Piper (programme) | [rhasspy/piper](https://github.com/rhasspy/piper) | MIT |
 | Voix fr_FR-siwis-medium | [rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices), jeu de données SIWIS | CC-BY-4.0 |
+
+## Archives
+
+Dépôts Hugging Face copiés en entier (workflow « Archiver un modèle »), chacun dans sa publication :
+par exemple `deepseek-v4-flash`. Les gros fichiers sont coupés en morceaux `.partNN` ; pour les
+recoller : `cat nom.part* > nom`, puis comparer `sha256sum nom` avec `manifeste.json`.

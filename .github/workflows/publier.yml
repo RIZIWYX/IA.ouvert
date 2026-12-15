@@ -39,7 +39,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Copier le fichier ${{ matrix.n }}
-        run: bash outils/copier.sh ${{ matrix.n }}
+        run: python3 outils/copier.py ${{ matrix.n }}
       - uses: actions/upload-artifact@v4
         with:
           name: info-${{ matrix.n }}

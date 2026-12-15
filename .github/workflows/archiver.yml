@@ -76,7 +76,7 @@ jobs:
         env:
           LISTE: archive.txt
           REV: ${{ needs.lister.outputs.rev }}
-        run: bash outils/copier.sh ${{ matrix.n }}
+        run: python3 outils/copier.py ${{ matrix.n }}
       - uses: actions/upload-artifact@v4
         with:
           name: archive-info-${{ matrix.n }}

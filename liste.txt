@@ -9,3 +9,4 @@ ggml-small-q5_1.bin|ggerganov/whisper.cpp|ggml-small-q5_1.bin
 fr_FR-siwis-medium.onnx|rhasspy/piper-voices|fr/fr_FR/siwis/medium/fr_FR-siwis-medium.onnx
 fr_FR-siwis-medium.onnx.json|rhasspy/piper-voices|fr/fr_FR/siwis/medium/fr_FR-siwis-medium.onnx.json
 piper_linux_x86_64.tar.gz|https://github.com/rhasspy/piper/releases/download/2023.11.14-2/piper_linux_x86_64.tar.gz|
+ggml-large-v3-turbo-q5_0.bin|ggerganov/whisper.cpp|ggml-large-v3-turbo-q5_0.bin

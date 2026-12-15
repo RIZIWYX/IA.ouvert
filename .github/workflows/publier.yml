@@ -9,6 +9,10 @@ on:
         description: "Nom de la publication"
         default: "patrimoine-v1"
         required: true
+      lignes:
+        description: "Lignes de liste.txt à copier (ex : 11 ou 3,11), vide = toutes"
+        default: ""
+        required: false
 
 permissions:
   contents: write
@@ -21,11 +25,18 @@ env:
 jobs:
   preparer:
     runs-on: ubuntu-latest
+    outputs:
+      indices: ${{ steps.i.outputs.INDICES }}
     steps:
       - uses: actions/checkout@v4
       - name: Créer la publication
         run: |
           gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "Modèles de l'assistant Patrimoine ($TAG)" --notes-file LICENCES.md
+      - id: i
+        name: Lignes à copier
+        run: |
+          N=$(grep -v '^#' liste.txt | grep -c .)
+          python3 -c "import json,sys;l='${{ inputs.lignes }}'.strip();print('INDICES='+json.dumps([int(x) for x in l.split(',')] if l else list(range(1,$N+1))))" >> "$GITHUB_OUTPUT"
 
   copier:
     needs: preparer
@@ -35,7 +46,7 @@ jobs:
       fail-fast: false
       max-parallel: 4
       matrix:
-        n: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+        n: ${{ fromJSON(needs.preparer.outputs.indices) }}
     steps:
       - uses: actions/checkout@v4
       - name: Copier le fichier ${{ matrix.n }}
@@ -57,5 +68,14 @@ jobs:
           path: info/
       - name: Écrire modeles.json
         run: |
+          # Fichiers déjà publiés : repris du modeles.json existant s'ils ne sont pas recopiés
+          if gh release download "$TAG" -p modeles.json -O ancien.json 2>/dev/null; then
+            python3 -c "
+          import json,pathlib
+          for f in json.load(open('ancien.json'))['fichiers']:
+              p=pathlib.Path('info')/(f['nom']+'.json')
+              if not p.exists(): p.write_text(json.dumps(f,ensure_ascii=False),encoding='utf-8')
+          "
+          fi
           python3 outils/manifeste.py "https://github.com/${GH_REPO}/releases/download/${TAG}"
           gh release upload "$TAG" modeles.json --clobber
